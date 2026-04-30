@@ -4,44 +4,65 @@ from langchain_core.messages import HumanMessage
 from my_models import GEMINI_FLASH, MARITACA_SABIA
 from my_keys import GEMINI_API_KEY, MARITACA_API_KEY
 from my_helper import encode_image
+from langchain.prompts import ChatPromptTemplate, PromptTemplate
+from langchain_core.output_parsers import StrOutputParser
 
 llm = ChatGoogleGenerativeAI(
     api_key=GEMINI_API_KEY,
     model=GEMINI_FLASH
 )
 
-resposta = llm.invoke(
-    "Quais canais de Youtube você recomenda para que eu possa saber mais a respeito de smartphones?")
+imagem = encode_image("dados\exemplo_grafico.jpg")
 
-print("Gemini: ", resposta.content)
+template_analisador = ChatPromptTemplate.from_messages(
+    [
+        ("system", """
+        Assuma que você é um analisador de imagens. A sua tarefa principal consiste em:
+        Analisar uma imagem e extrair informações importantes de forma objetiva.
+        
+        # FORMATO DE SAÍDA 
+        Descrição da Imagem: 'Coloque a sua descrição da imagem aqui'
+        Rótulos: 'Coloque uma lista com três termos chaves separados por vírgula' 
+        """
+         ),
+        (
+            "user",
+            [
+                {
+                    "type": "text",
+                    "text": "Descreva a imagem: "
+                },
+                {
+                    "type": "image",
+                    "image_url": {"url": "data:image/jpeg;base64,{imagem_informada}"}
+                }
+            ]),
+    ]
+)
 
-llm = ChatMaritalk(
+cadeia_analise_imagem = template_analisador | llm | StrOutputParser()
+
+template_resposta = PromptTemplate(
+    template="""
+    Gere um resumo, utilizando uma linguagem clara e objetiva, focada no público brasileiro.
+    A ideia é que a comunicação seja o mais fácil possível, priorizando registros para consultas posteriores.
+    
+    # O Resultado da imagem
+    {resposta_cadeia_analise_imagem}
+    """,
+    input_variables=["resposta_cadeia_analise_imagem"]
+)
+
+# não testei com ela pois n quero colocar meu cartão de crédito
+llm_maritaca = ChatMaritalk(
     api_key=MARITACA_API_KEY,
     model=MARITACA_SABIA
 )
 
-resposta = llm.invoke(
-    "Quais canais de Youtube você recomenda para que eu possa saber mais a respeito de smartphones?")
+cadeia_resumo = template_resposta | llm_maritaca | StrOutputParser()
 
-print("Maritaca: ", resposta.content)
+cadeia_completa = (cadeia_analise_imagem | cadeia_resumo)
 
-imagem = encode_image("dados\exemplo_grafico.jpg")
-
-pergunta = "Descreva a imagem: "
-
-mensagem = HumanMessage(
-    content=[
-        {
-            "type": "text",
-            "text": pergunta
-        },
-        {
-            "type": "image",
-            "image_url": f"data:image/jpeg;base64,{imagem}"
-        }
-    ]
-)
-
-resposta = llm.invoke([mensagem])
+resposta = cadeia_completa.invoke({"imagem_informada": imagem})
 
 print(resposta)
