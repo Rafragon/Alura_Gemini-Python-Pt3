@@ -5,6 +5,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from my_models import GEMINI_FLASH, MARITACA_SABIA
 from my_keys import GEMINI_API_KEY, MARITACA_API_KEY
 from ferramenta_analisadora_imagem import FerramentaAnalisadoraImagem
+from ferramenta_explicadora import FerramentaExplicadora
 
 from langchain.globals import set_debug
 set_debug(False)
@@ -18,6 +19,7 @@ class AgenteOrquestrador:
         )
 
         ferramenta_analisadora_imagem = FerramentaAnalisadoraImagem()
+        ferramenta_explicadora = FerramentaExplicadora()
 
         self.tools = [
             Tool(
@@ -25,6 +27,12 @@ class AgenteOrquestrador:
                 func=ferramenta_analisadora_imagem.run,
                 description=ferramenta_analisadora_imagem.description,
                 return_direct=ferramenta_analisadora_imagem.return_direct
+            ),
+            Tool(
+                name=ferramenta_explicadora.name,
+                func=ferramenta_explicadora.run,
+                description=ferramenta_explicadora.description,
+                return_direct=ferramenta_explicadora.return_direct
             )
         ]
 
